@@ -59,8 +59,8 @@ export function ContactForm() {
           Solicitação recebida
         </h2>
         <p className="mt-3 max-w-md text-sm leading-6 text-[#526071]">
-          Nossa equipe entrará em contato em até 2 horas úteis para confirmar os
-          próximos passos.
+          Nossa equipe analisará as informações e entrará em contato pelos
+          dados informados.
         </p>
         <button
           type="button"

@@ -36,15 +36,18 @@ Crie também um role separado chamado `rocha_app` pelo console do Neon. Depois
 execute [database/grants.sql](./database/grants.sql) no SQL Editor usando o
 owner do projeto e use a connection string pooled desse role para
 `ROCHA_DATABASE_URL`.
-O usuário da aplicação precisa apenas de `SELECT` e `INSERT`; não use a senha
-do owner do banco na aplicação.
+O usuário da aplicação recebe apenas `SELECT` e `INSERT` nas tabelas usadas pelo
+painel e pode atualizar somente o status das solicitações; não use a senha do
+owner do banco na aplicação.
 
 O formulário público de contato grava solicitações na tabela
 `solicitacoes_consulta`. Ao atualizar um banco já existente, execute novamente
 `database/schema.sql` e depois `database/grants.sql` no SQL Editor do Neon,
 conectado como owner. O role `rocha_app` precisa do privilégio `INSERT` nessa
 tabela; as solicitações não são compromissos confirmados e não aparecem na
-agenda administrativa.
+agenda administrativa. Elas aparecem em **Administração → Solicitações**, com
+filtros e status. O painel mostra um contador de novas solicitações; ainda não
+há notificação por e-mail.
 
 ## Deploy ligado ao GitHub
 

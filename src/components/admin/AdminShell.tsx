@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronRight,
   FileText,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Search,
@@ -17,14 +18,17 @@ const modules = [
   { label: "Agenda & Prazos", href: "/admin/agenda", icon: CalendarDays },
   { label: "Gestão de Clientes", href: "/admin/clientes", icon: Users },
   { label: "Processos & Casos", href: "/admin/processos", icon: FileText },
+  { label: "Solicitações", href: "/admin/solicitacoes", icon: Inbox },
 ];
 
 export function AdminShell({
   children,
   commitmentsCount,
+  newConsultationsCount,
 }: {
   children: React.ReactNode;
   commitmentsCount: number;
+  newConsultationsCount: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -70,6 +74,12 @@ export function AdminShell({
                       {commitmentsCount}
                     </span>
                   )}
+                  {module.href === "/admin/solicitacoes" &&
+                    newConsultationsCount > 0 && (
+                      <span className="ml-auto rounded-full bg-[#BA1A1A] px-2 py-0.5 text-[0.62rem] text-white">
+                        {newConsultationsCount}
+                      </span>
+                    )}
                 </Link>
               );
             })}
@@ -124,6 +134,35 @@ export function AdminShell({
             </div>
           </div>
         </header>
+        <nav
+          aria-label="Navegação administrativa"
+          className="flex gap-1 overflow-x-auto border-b border-[#0E223D]/10 bg-white px-3 py-2 lg:hidden"
+        >
+          {modules.map((module) => {
+            const Icon = module.icon;
+            const active =
+              module.href === "/admin"
+                ? pathname === module.href
+                : pathname.startsWith(module.href);
+
+            return (
+              <Link
+                key={module.href}
+                href={module.href}
+                className={`flex shrink-0 items-center gap-2 px-3 py-2 text-xs ${active ? "bg-[#0E223D] text-[#E2C58E]" : "text-[#526071] hover:bg-[#EEF2F8]"}`}
+              >
+                <Icon size={15} />
+                {module.label}
+                {module.href === "/admin/solicitacoes" &&
+                  newConsultationsCount > 0 && (
+                    <span className="rounded-full bg-[#BA1A1A] px-1.5 py-0.5 text-[0.6rem] text-white">
+                      {newConsultationsCount}
+                    </span>
+                  )}
+              </Link>
+            );
+          })}
+        </nav>
         <main className="p-5 lg:p-8">{children}</main>
       </div>
     </div>

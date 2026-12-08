@@ -14,11 +14,21 @@ export default async function AdminLayout({
     redirect("/login");
   }
 
-  const result = await query<{ count: number }>(
+  const [commitments, consultations] = await Promise.all([
+    query<{ count: number }>(
     "SELECT COUNT(*)::int AS count FROM compromissos",
-  );
+    ),
+    query<{ count: number }>(
+      "SELECT COUNT(*)::int AS count FROM solicitacoes_consulta WHERE status = 'Nova'",
+    ),
+  ]);
 
   return (
-    <AdminShell commitmentsCount={result.rows[0]?.count ?? 0}>{children}</AdminShell>
+    <AdminShell
+      commitmentsCount={commitments.rows[0]?.count ?? 0}
+      newConsultationsCount={consultations.rows[0]?.count ?? 0}
+    >
+      {children}
+    </AdminShell>
   );
 }
