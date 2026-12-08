@@ -37,16 +37,25 @@ execute [database/grants.sql](./database/grants.sql) no SQL Editor usando o
 owner do projeto e use a connection string pooled desse role para
 `ROCHA_DATABASE_URL`.
 O usuário da aplicação recebe apenas `SELECT` e `INSERT` nas tabelas usadas pelo
-painel e pode atualizar somente o status das solicitações; não use a senha do
-owner do banco na aplicação.
+painel, pode atualizar somente o status das solicitações e os campos editáveis
+do processo; não use a senha do owner do banco na aplicação.
 
 O formulário público de contato grava solicitações na tabela
 `solicitacoes_consulta`. Ao atualizar um banco já existente, execute novamente
 `database/schema.sql` e depois `database/grants.sql` no SQL Editor do Neon,
-conectado como owner. O role `rocha_app` precisa do privilégio `INSERT` nessa
-tabela; as solicitações não são compromissos confirmados e não aparecem na
-agenda administrativa. Elas aparecem em **Administração → Solicitações**, com
-filtros e status. O painel mostra um contador de novas solicitações.
+conectado como owner. As solicitações não são compromissos confirmados e não
+aparecem na agenda administrativa. Elas aparecem em **Administração →
+Solicitações**, com filtros e status. O painel mostra um contador de novas
+solicitações.
+
+O módulo **Processos & Casos** permite pesquisar por número, cliente, tribunal
+ou status, vincular um cadastro existente de cliente e editar os dados do
+processo. Alterações de status são registradas em `historico_status_processos`;
+processos não são apagados pelo painel. Em bancos já existentes, executar
+`database/schema.sql` cria essa tabela e registra o status atual dos processos
+existentes como histórico inicial. `database/grants.sql` concede ao role
+`rocha_app` apenas leitura e inserção no histórico e atualização das colunas
+editáveis do processo.
 
 ### Avisos por e-mail
 

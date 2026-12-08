@@ -88,11 +88,11 @@ export function AdminShell({
         <div className="space-y-4">
           <div className="border border-white/10 bg-[#07172B]/60 p-4 text-xs text-[#B7C4D8]">
             <div className="flex items-center justify-between uppercase tracking-wider">
-              <span>Tribunais conectados</span>
+              <span>Integrações externas</span>
               <span className="h-2 w-2 rounded-full bg-[#C5A265]" />
             </div>
             <p className="mt-2 leading-5">
-              PJe, e-SAJ e Projudi sincronizados.
+              Ainda não configuradas.
             </p>
           </div>
           <button

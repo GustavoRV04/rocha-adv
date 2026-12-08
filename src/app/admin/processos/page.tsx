@@ -1,14 +1,34 @@
-import { FileText, Search } from "lucide-react";
-import { CreateRecordButton } from "@/components/admin/CreateRecordButton";
+import { ProcessManagement } from "@/components/admin/ProcessManagement";
+import type { ClientOption, ProcessItem } from "@/lib/process-types";
 import { query } from "@/lib/db";
 
-type Process = Record<string, unknown> & { id?: string };
-
 export default async function ProcessesPage() {
-  const { rows } = await query<Process>(
-    "SELECT * FROM processos ORDER BY created_at DESC",
-  );
-  const processes = rows;
+  const [processesResult, clientsResult] = await Promise.all([
+    query<ProcessItem>(
+      `SELECT p.id, p.cliente_id, c.nome_completo AS cliente_nome,
+              p.numero_processo, p.tribunal, p.vara_comarca, p.status,
+              COALESCE(
+                json_agg(
+                  json_build_object(
+                    'id', h.id,
+                    'status_anterior', h.status_anterior,
+                    'status_novo', h.status_novo,
+                    'alterado_por', h.alterado_por,
+                    'alterado_em', h.alterado_em
+                  ) ORDER BY h.alterado_em DESC
+                ) FILTER (WHERE h.id IS NOT NULL),
+                '[]'::json
+              ) AS historico_status
+       FROM processos p
+       LEFT JOIN clientes c ON c.id = p.cliente_id
+       LEFT JOIN historico_status_processos h ON h.processo_id = p.id
+       GROUP BY p.id, c.nome_completo
+       ORDER BY p.created_at DESC`,
+    ),
+    query<ClientOption>(
+      "SELECT id, nome_completo FROM clientes ORDER BY nome_completo ASC",
+    ),
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
@@ -19,71 +39,15 @@ export default async function ProcessesPage() {
             Prontuário processual
           </h1>
           <p className="mt-3 text-sm text-[#526071]">
-            Casos sincronizados com a tabela <strong>processos</strong> do
-            Neon.
+            Cadastros manuais de processos e casos, vinculados aos clientes do
+            escritório.
           </p>
         </div>
-        <CreateRecordButton type="processo" label="Novo processo" />
       </div>
-      <div className="flex max-w-xl items-center gap-3 border border-[#0E223D]/10 bg-white px-4 py-3 text-sm text-[#748096]">
-        <Search size={17} /> Pesquisar por número, cliente ou assunto...
-      </div>
-      {processes.length === 0 && (
-        <div className="border border-dashed border-[#0E223D]/20 bg-white p-12 text-center">
-          <FileText size={32} className="mx-auto text-[#C5A265]" />
-          <h2 className="mt-4 font-heading text-2xl text-[#0E223D]">
-            Nenhum processo cadastrado
-          </h2>
-          <p className="mt-2 text-sm text-[#526071]">
-            Os registros inseridos no Neon aparecerão nesta área.
-          </p>
-        </div>
-      )}
-      {processes.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {processes.map((item: Process, index: number) => (
-            <article
-              key={String(item.id ?? index)}
-              className="border border-[#0E223D]/8 bg-white p-6 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <span className="eyebrow">Caso {index + 1}</span>
-                  <h2 className="mt-3 font-heading text-xl text-[#0E223D]">
-                    {String(
-                      item.titulo ??
-                        item.assunto ??
-                        item.nome ??
-                        "Processo sem título",
-                    )}
-                  </h2>
-                </div>
-                <FileText size={19} className="text-[#C5A265]" />
-              </div>
-              <dl className="mt-5 grid gap-3 text-sm text-[#526071]">
-                <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-[#748096]">
-                    Número
-                  </dt>
-                  <dd className="mt-1">
-                    {String(
-                      item.numero ?? item.numero_processo ?? "Não informado",
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-bold uppercase tracking-wider text-[#748096]">
-                    Status
-                  </dt>
-                  <dd className="mt-1">
-                    {String(item.status ?? "Em andamento")}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-        </div>
-      )}
+      <ProcessManagement
+        initialProcesses={processesResult.rows}
+        clients={clientsResult.rows}
+      />
     </div>
   );
 }

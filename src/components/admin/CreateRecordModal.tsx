@@ -3,11 +3,15 @@
 import { FormEvent, useMemo, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { ClientOption } from "@/lib/process-types";
 
 type RecordType = "cliente" | "compromisso" | "processo";
 
 type CreateRecordModalProps = {
   type: RecordType;
+  clients?: ClientOption[];
+  recordId?: string;
+  initialValues?: Record<string, string>;
   onClose: () => void;
 };
 
@@ -90,6 +94,13 @@ const configuration = {
     table: "processos",
     fields: [
       {
+        name: "cliente_id",
+        label: "Cliente vinculado",
+        type: "select",
+        placeholder: "",
+        required: false,
+      },
+      {
         name: "numero_processo",
         label: "Número do processo",
         type: "text",
@@ -121,10 +132,19 @@ const configuration = {
   },
 } as const;
 
-export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
+export function CreateRecordModal({
+  type,
+  clients = [],
+  recordId,
+  initialValues,
+  onClose,
+}: CreateRecordModalProps) {
   const router = useRouter();
   const current = configuration[type];
-  const [values, setValues] = useState<Record<string, string>>({});
+  const isEditing = Boolean(recordId);
+  const [values, setValues] = useState<Record<string, string>>(
+    initialValues ?? {},
+  );
   const [errorMessage, setErrorMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -158,16 +178,25 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
         delete normalizedValues.hora;
       }
 
-      if (type === "processo" && normalizedValues.numero_processo && !normalizedValues.numero_processo) {
-        normalizedValues.numero_processo = normalizedValues.numero_processo;
-      }
+      const valuesToSend =
+        type === "processo" && isEditing
+          ? {
+              ...normalizedValues,
+              cliente_id: values.cliente_id || null,
+              numero_processo: values.numero_processo ?? "",
+              tribunal: values.tribunal?.trim() || null,
+              vara_comarca: values.vara_comarca?.trim() || null,
+              status: values.status?.trim() || "",
+            }
+          : normalizedValues;
 
       const response = await fetch("/api/records", {
-        method: "POST",
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type,
-          values: normalizedValues,
+          id: recordId,
+          values: valuesToSend,
         }),
       });
 
@@ -202,9 +231,13 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
               Registro administrativo
             </span>
             <h2 id="create-record-title" className="mt-2 font-heading text-[2.1rem] leading-none text-[#0E223D]">
-              {current.title}
+              {isEditing ? "Editar processo" : current.title}
             </h2>
-            <p className="mt-2 text-sm text-[#526071]">{current.subtitle}</p>
+            <p className="mt-2 text-sm text-[#526071]">
+              {isEditing
+                ? "Atualize os dados e o vínculo deste processo."
+                : current.subtitle}
+            </p>
           </div>
           <button
             type="button"
@@ -220,6 +253,8 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
           <div className="grid gap-5 md:grid-cols-2">
             {current.fields.map((field) => {
               const isTextArea = field.type === "textarea";
+              const isClientSelect =
+                field.type === "select" && field.name === "cliente_id";
 
               return (
                 <label
@@ -230,7 +265,25 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
                     {field.label}
                     {field.required ? " *" : ""}
                   </span>
-                  {isTextArea ? (
+                  {isClientSelect ? (
+                    <select
+                      value={values[field.name] ?? ""}
+                      onChange={(event) =>
+                        setValues((currentValues) => ({
+                          ...currentValues,
+                          [field.name]: event.target.value,
+                        }))
+                      }
+                      className="w-full border border-[#0E223D]/15 bg-[#F4F6FA] px-4 py-3 text-sm text-[#0E223D] outline-none transition focus:border-[#C5A265] focus:bg-white focus:ring-2 focus:ring-[#C5A265]/20"
+                    >
+                      <option value="">Não vincular cliente</option>
+                      {clients.map((client) => (
+                        <option key={client.id} value={client.id}>
+                          {client.nome_completo}
+                        </option>
+                      ))}
+                    </select>
+                  ) : isTextArea ? (
                     <textarea
                       required={field.required}
                       value={values[field.name] ?? ""}
@@ -270,7 +323,7 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
             </p>
             <p className="mt-2 text-sm text-[#526071]">
               {placeholders.length > 0
-                ? "Preencha os dados principais do registro e confirme o envio para sincronizar com o banco de dados do escritório."
+                ? "Preencha os dados principais do registro e confirme para salvá-los no banco do escritório."
                 : "Confirme os dados do registro antes de salvar no sistema."}
             </p>
           </div>
@@ -295,7 +348,13 @@ export function CreateRecordModal({ type, onClose }: CreateRecordModalProps) {
               className="inline-flex items-center gap-2 bg-[#0E223D] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#07172B] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isSaving && <LoaderCircle size={16} className="animate-spin" />}
-              {isSaving ? "Salvando..." : "Salvar registro"}
+              {isSaving
+                ? isEditing
+                  ? "Atualizando..."
+                  : "Salvando..."
+                : isEditing
+                  ? "Atualizar processo"
+                  : "Salvar registro"}
             </button>
           </div>
         </form>

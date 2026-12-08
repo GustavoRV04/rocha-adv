@@ -28,6 +28,25 @@ CREATE TABLE IF NOT EXISTS processos (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS historico_status_processos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  processo_id UUID NOT NULL REFERENCES processos(id) ON DELETE RESTRICT,
+  status_anterior TEXT,
+  status_novo TEXT NOT NULL,
+  alterado_por TEXT NOT NULL,
+  alterado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO historico_status_processos
+  (processo_id, status_anterior, status_novo, alterado_por)
+SELECT p.id, NULL, COALESCE(NULLIF(p.status, ''), 'Em andamento'), 'Migração inicial'
+FROM processos p
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM historico_status_processos h
+  WHERE h.processo_id = p.id
+);
+
 CREATE TABLE IF NOT EXISTS solicitacoes_consulta (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   nome_completo TEXT NOT NULL CHECK (char_length(nome_completo) <= 160),
@@ -50,3 +69,6 @@ CREATE INDEX IF NOT EXISTS clientes_created_at_idx
 
 CREATE INDEX IF NOT EXISTS processos_created_at_idx
   ON processos (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS historico_status_processos_processo_data_idx
+  ON historico_status_processos (processo_id, alterado_em DESC);

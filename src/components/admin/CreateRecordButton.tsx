@@ -2,14 +2,17 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import type { ClientOption } from "@/lib/process-types";
 import { CreateRecordModal } from "./CreateRecordModal";
 
 export function CreateRecordButton({
   type,
   label,
+  clients = [],
 }: {
   type: "cliente" | "compromisso" | "processo";
   label: string;
+  clients?: ClientOption[];
 }) {
   const [open, setOpen] = useState(false);
 
@@ -22,7 +25,13 @@ export function CreateRecordButton({
       >
         <Plus size={16} /> {label}
       </button>
-      {open && <CreateRecordModal type={type} onClose={() => setOpen(false)} />}
+      {open && (
+        <CreateRecordModal
+          type={type}
+          clients={clients}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
