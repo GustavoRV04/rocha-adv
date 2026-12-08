@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/admin-auth";
+import { sendConsultationNotification } from "@/lib/consultation-notifications";
 import { query } from "@/lib/db";
 
 const consultationAreas = new Set([
@@ -62,12 +63,20 @@ export async function POST(request: Request) {
       );
     }
 
-    await query(
+    const result = await query<{ id: string }>(
       `INSERT INTO solicitacoes_consulta
         (nome_completo, email, telefone, area_interesse, resumo)
-       VALUES ($1, $2, $3, $4, $5)`,
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
       [name, email, phone, area, summary],
     );
+
+    const savedRequest = result.rows[0];
+    if (!savedRequest) {
+      throw new Error("A solicitação não retornou o identificador salvo.");
+    }
+
+    await sendConsultationNotification(savedRequest.id);
 
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {

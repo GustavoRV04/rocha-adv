@@ -46,8 +46,27 @@ O formulário público de contato grava solicitações na tabela
 conectado como owner. O role `rocha_app` precisa do privilégio `INSERT` nessa
 tabela; as solicitações não são compromissos confirmados e não aparecem na
 agenda administrativa. Elas aparecem em **Administração → Solicitações**, com
-filtros e status. O painel mostra um contador de novas solicitações; ainda não
-há notificação por e-mail.
+filtros e status. O painel mostra um contador de novas solicitações.
+
+### Avisos por e-mail
+
+Após salvar uma solicitação no banco, o sistema pode enviar um aviso interno
+pela API da [Resend](https://resend.com/docs/api-reference/emails/send-email).
+O e-mail contém apenas um aviso genérico, sem nome, contato ou resumo do caso.
+Se o envio falhar, a solicitação continua salva e disponível no painel; o erro
+é registrado nos logs da Function.
+
+Configure estas variáveis no ambiente da Vercel:
+
+- `RESEND_API_KEY`: chave secreta da API da Resend.
+- `CONSULTATION_FROM_EMAIL`: endereço remetente pertencente a um domínio
+  verificado na Resend.
+- `CONSULTATION_NOTIFICATION_EMAIL`: e-mail que receberá os avisos. Pode ser
+  pessoal no início; para mudar depois, basta atualizar esta variável.
+
+Não use o e-mail pessoal como remetente a menos que o domínio dele esteja
+verificado na Resend. As variáveis são lidas apenas no servidor; não as prefixe
+com `NEXT_PUBLIC_`. Depois de alterá-las na Vercel, gere um novo deployment.
 
 ## Deploy ligado ao GitHub
 
