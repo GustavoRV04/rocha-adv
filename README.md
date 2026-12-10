@@ -48,6 +48,14 @@ aparecem na agenda administrativa. Elas aparecem em **Administração →
 Solicitações**, com filtros e status. O painel mostra um contador de novas
 solicitações.
 
+O formulário limita cada endereço de origem a cinco tentativas a cada 15
+minutos. O contador fica no Neon para funcionar entre instâncias da Vercel; o
+endereço IP não é salvo em texto, apenas um HMAC calculado com `AUTH_SECRET`.
+Após atualizar a aplicação, reaplique `database/schema.sql` e
+`database/grants.sql` no banco como owner para criar e autorizar a tabela de
+limites. A URL correta da página institucional é `/escritorio`; a antiga
+`/escitorio` redireciona permanentemente para ela.
+
 O módulo **Processos & Casos** permite pesquisar por número, cliente, tribunal
 ou status, vincular um cadastro existente de cliente e editar os dados do
 processo. Alterações de status são registradas em `historico_status_processos`;

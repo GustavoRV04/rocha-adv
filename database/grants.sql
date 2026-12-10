@@ -19,4 +19,7 @@ GRANT SELECT, INSERT
 GRANT UPDATE (status)
   ON TABLE solicitacoes_consulta
   TO rocha_app;
-   
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON TABLE consultation_rate_limits
+  TO rocha_app;

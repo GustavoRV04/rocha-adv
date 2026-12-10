@@ -58,8 +58,17 @@ CREATE TABLE IF NOT EXISTS solicitacoes_consulta (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS consultation_rate_limits (
+  client_key_hash TEXT PRIMARY KEY CHECK (char_length(client_key_hash) = 64),
+  window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  request_count SMALLINT NOT NULL CHECK (request_count BETWEEN 1 AND 6)
+);
+
 CREATE INDEX IF NOT EXISTS compromissos_data_hora_inicio_idx
   ON compromissos (data_hora_inicio);
+
+CREATE INDEX IF NOT EXISTS consultation_rate_limits_window_started_at_idx
+  ON consultation_rate_limits (window_started_at);
 
 CREATE INDEX IF NOT EXISTS solicitacoes_consulta_created_at_idx
   ON solicitacoes_consulta (created_at DESC);

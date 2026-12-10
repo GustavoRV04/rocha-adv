@@ -1,7 +1,13 @@
+import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/admin-auth";
 import { sendConsultationNotification } from "@/lib/consultation-notifications";
 import { query } from "@/lib/db";
+
+const rateLimit = {
+  maxRequests: 5,
+  windowMilliseconds: 15 * 60 * 1000,
+} as const;
 
 const consultationAreas = new Set([
   "Direito Civil & Contratos",
@@ -15,11 +21,104 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
+function getClientAddress(request: Request) {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
+  }
+
+  const forwardedIp = request.headers
+    .get("x-forwarded-for")
+    ?.split(",")[0]
+    ?.trim();
+
+  if (forwardedIp) {
+    return forwardedIp;
+  }
+
+  return process.env.NODE_ENV === "production" ? null : "local-development";
+}
+
+function hashClientAddress(address: string) {
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) {
+    throw new Error(
+      "AUTH_SECRET deve conter pelo menos 32 bytes para limitar envios do formulário.",
+    );
+  }
+
+  return createHmac("sha256", secret)
+    .update("consultation-rate-limit:v1:")
+    .update(address)
+    .digest("hex");
+}
+
+async function consumeRateLimit(address: string) {
+  const clientKeyHash = hashClientAddress(address);
+  const result = await query<{
+    request_count: number;
+    window_started_at: Date;
+  }>(
+    `INSERT INTO consultation_rate_limits
+       (client_key_hash, window_started_at, request_count)
+     VALUES ($1, NOW(), 1)
+     ON CONFLICT (client_key_hash) DO UPDATE
+     SET window_started_at = CASE
+           WHEN consultation_rate_limits.window_started_at <= NOW() - INTERVAL '15 minutes'
+             THEN NOW()
+           ELSE consultation_rate_limits.window_started_at
+         END,
+         request_count = CASE
+           WHEN consultation_rate_limits.window_started_at <= NOW() - INTERVAL '15 minutes'
+             THEN 1
+           ELSE LEAST(consultation_rate_limits.request_count + 1, 6)
+         END
+     RETURNING request_count, window_started_at`,
+    [clientKeyHash],
+  );
+
+  const bucket = result.rows[0];
+  if (!bucket) {
+    throw new Error("O limite de solicitações não retornou o contador atualizado.");
+  }
+
+  if (Math.random() < 0.01) {
+    try {
+      await query(
+        `DELETE FROM consultation_rate_limits
+         WHERE window_started_at < NOW() - INTERVAL '1 day'`,
+      );
+    } catch (error) {
+      console.error("Falha ao remover contadores de solicitações expirados:", error);
+    }
+  }
+
+  if (bucket.request_count <= rateLimit.maxRequests) {
+    return null;
+  }
+
+  const windowStartedAt = new Date(bucket.window_started_at).getTime();
+  return Math.max(
+    1,
+    Math.ceil(
+      (windowStartedAt + rateLimit.windowMilliseconds - Date.now()) / 1000,
+    ),
+  );
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: "Origem da solicitação inválida." },
       { status: 403 },
+    );
+  }
+
+  const clientAddress = getClientAddress(request);
+  if (!clientAddress) {
+    return NextResponse.json(
+      { error: "Não foi possível validar a origem da solicitação." },
+      { status: 503 },
     );
   }
 
@@ -31,6 +130,22 @@ export async function POST(request: Request) {
   }
 
   try {
+    const retryAfterSeconds = await consumeRateLimit(clientAddress);
+    if (retryAfterSeconds !== null) {
+      const minutes = Math.ceil(retryAfterSeconds / 60);
+      return NextResponse.json(
+        {
+          error: `Limite de envios atingido. Aguarde ${minutes} ${
+            minutes === 1 ? "minuto" : "minutos"
+          } antes de tentar novamente.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSeconds) },
+        },
+      );
+    }
+
     const body: unknown = await request.json();
     if (!body || typeof body !== "object") {
       return NextResponse.json(
